@@ -1,0 +1,1713 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>将棋アプリ - 超高速版v2</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Hiragino Kaku Gothic Pro', 'メイリオ', sans-serif;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            color: #333;
+        }
+        .container {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+            max-width: 900px;
+            width: 100%;
+        }
+        h1 { text-align: center; margin-bottom: 15px; font-size: 1.8em; color: #1a2a6c; }
+        
+        .ui-panel { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; flex-wrap: wrap; gap: 10px; }
+        .mode-selection { display: flex; gap: 10px; }
+        .mode-btn {
+            padding: 8px 16px;
+            border: none; border-radius: 5px; cursor: pointer; font-weight: bold;
+            background: #ddd; color: #666; transition: 0.3s;
+        }
+        .mode-btn.active { background: #1e3c72; color: white; }
+        .status-display { font-weight: bold; font-size: 1.1em; }
+
+        .game-area { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+        
+        .board-wrapper {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            align-items: flex-start;
+        }
+        @media (max-width: 700px) {
+            .board-wrapper { flex-direction: column; align-items: center; }
+            .captured-pieces { width: 100%; min-height: 60px; flex-direction: row; }
+        }
+
+        .captured-pieces {
+            background: #f4f4f4;
+            border: 2px solid #888;
+            border-radius: 8px;
+            padding: 5px;
+            min-width: 70px;
+            min-height: 250px;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            align-items: center;
+        }
+        .captured-title { font-size: 12px; font-weight: bold; margin-bottom: 5px; text-align: center; }
+        .captured-list { display: flex; flex-wrap: wrap; gap: 2px; justify-content: center; }
+        
+        .board {
+            display: grid;
+            grid-template-columns: repeat(9, 40px);
+            grid-template-rows: repeat(9, 40px);
+            border: 4px solid #000;
+            background: #e6cca0;
+        }
+        .square {
+            width: 40px; height: 40px;
+            border: 1px solid #8b5a2b;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 22px; cursor: pointer; position: relative;
+            user-select: none;
+        }
+        .square.selected { background-color: #ffeb3b; }
+        .square.last-move { background-color: rgba(255, 165, 0, 0.4); }
+        .square.legal-move::after {
+            content: ''; position: absolute; width: 10px; height: 10px;
+            background: rgba(0, 128, 0, 0.6); border-radius: 50%;
+        }
+
+        .piece { font-family: "Yu Mincho", serif; font-weight: bold; line-height: 1; }
+        .piece.sente { color: #000; }
+        .piece.gote { color: #000; transform: rotate(180deg); }
+        .promoted { color: #d00000 !important; }
+
+        .captured-piece {
+            width: 32px; height: 32px;
+            background: #fff; border: 1px solid #ccc; border-radius: 4px;
+            display: flex; align-items: center; justify-content: center;
+            cursor: pointer; font-size: 18px;
+            position: relative;
+        }
+        .captured-piece.selected { background: #ffeb3b; border-color: #f57c00; }
+        .count-badge {
+            position: absolute; bottom: -2px; right: -2px;
+            background: #333; color: white; font-size: 9px;
+            padding: 1px 3px; border-radius: 3px;
+        }
+
+        .controls { margin-top: 15px; display: flex; gap: 10px; flex-wrap: wrap; }
+        .btn {
+            padding: 10px 20px; background: #1e3c72; color: white;
+            border: none; border-radius: 5px; cursor: pointer;
+        }
+        .btn:hover { background: #2a5298; }
+
+        .eval-bar-container {
+            width: 100%; height: 10px; background: #ccc;
+            margin-top: 10px; border-radius: 5px; overflow: hidden; position: relative;
+        }
+        .eval-bar {
+            height: 100%; background: #4caf50; width: 50%;
+            transition: width 0.5s ease;
+        }
+        .eval-text { text-align: center; font-size: 12px; margin-top: 2px; }
+
+        .stats-panel {
+            margin-top: 10px;
+            padding: 10px;
+            background: #f0f0f0;
+            border-radius: 8px;
+            font-size: 12px;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 5px;
+        }
+        .stat-item { display: flex; justify-content: space-between; }
+
+        .modal {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.6); display: none;
+            justify-content: center; align-items: center; z-index: 100;
+        }
+        .modal-content { background: white; padding: 30px; border-radius: 10px; text-align: center; }
+        .modal-btns { display: flex; gap: 15px; justify-content: center; margin-top: 20px; }
+        .modal-btn { padding: 10px 25px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; color: white; }
+        .promote-yes { background: #d32f2f; }
+        .promote-no { background: #1976D2; }
+
+        #thinking-overlay {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: rgba(255,255,255,0.9); padding: 10px 20px; border-radius: 20px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2); display: none; font-weight: bold;
+            pointer-events: none; z-index: 50;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎴 将棋アプリ <small>(超高速版v2)</small></h1>
+        
+        <div class="ui-panel">
+            <div class="mode-selection">
+                <button class="mode-btn active" onclick="setMode('pvp')">対人</button>
+                <button class="mode-btn" onclick="setMode('ai')">対AI</button>
+            </div>
+            <div class="status-display" id="status">先手の番</div>
+        </div>
+
+        <div class="game-area">
+            <div class="board-wrapper">
+                <div class="captured-pieces">
+                    <div class="captured-title">後手持ち駒</div>
+                    <div class="captured-list" id="goteCaptured"></div>
+                </div>
+
+                <div style="position: relative;">
+                    <div class="board" id="board"></div>
+                    <div id="thinking-overlay">AI思考中...</div>
+                </div>
+
+                <div class="captured-pieces">
+                    <div class="captured-title">先手持ち駒</div>
+                    <div class="captured-list" id="senteCaptured"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="eval-bar-container">
+            <div class="eval-bar" id="evalBar"></div>
+        </div>
+        <div class="eval-text" id="evalText">評価値: 0 (互角)</div>
+
+        <div class="stats-panel" id="statsPanel">
+            <div class="stat-item"><span>探索深度:</span><span id="statDepth">-</span></div>
+            <div class="stat-item"><span>探索ノード:</span><span id="statNodes">-</span></div>
+            <div class="stat-item"><span>NPS:</span><span id="statNps">-</span></div>
+            <div class="stat-item"><span>思考時間:</span><span id="statTime">-</span></div>
+            <div class="stat-item"><span>TTヒット:</span><span id="statTtHit">-</span></div>
+            <div class="stat-item"><span>手数:</span><span id="statMoves">0</span></div>
+        </div>
+
+        <div class="controls">
+            <button class="btn" onclick="resetGame()">新規対局</button>
+        </div>
+    </div>
+
+    <div class="modal" id="promotionModal">
+        <div class="modal-content">
+            <h2>駒を成りますか?</h2>
+            <div class="modal-btns">
+                <button class="modal-btn promote-yes" onclick="resolvePromotion(true)">成る</button>
+                <button class="modal-btn promote-no" onclick="resolvePromotion(false)">成らない</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    "use strict";
+    // ====================================
+    // 超高速将棋エンジン v2
+    // Int8Array + 数値エンコード移動 + 高速化
+    // ====================================
+
+    // 駒定数（正=先手、負=後手）
+    const EMPTY = 0;
+    const FU = 1, KYO = 2, KEI = 3, GIN = 4, KIN = 5, KAKU = 6, HI = 7, OU = 8;
+    const TO = 9, NKYO = 10, NKEI = 11, NGIN = 12, UMA = 13, RYU = 14;
+    const ZOU = 15, TAISHI = 16;
+
+    const PIECE_CHARS = ['', '歩', '香', '桂', '銀', '金', '角', '飛', '王', 'と', '杏', '圭', '全', '馬', '龍', '象', '太'];
+    const PIECE_VALUES = [0, 90, 315, 405, 495, 540, 855, 990, 15000, 540, 540, 540, 540, 1125, 1395, 810, 900];
+    const PROMOTE_MAP = [0, TO, NKYO, NKEI, NGIN, 0, UMA, RYU, 0, 0, 0, 0, 0, 0, 0, TAISHI, 0];
+    const UNPROMOTE = [0, 1, 2, 3, 4, 5, 6, 7, 8, FU, KYO, KEI, GIN, KAKU, HI, ZOU, OU];
+
+    // 移動エンコード: from(7bit) | to(7bit) | promote(1bit) | drop(1bit) | piece(5bit) | captured(5bit)
+    // 合計26bit、Number内に収まる
+    const encodeMove = (from, to, promote, drop, piece, captured) =>
+        (from & 0x7F) | ((to & 0x7F) << 7) | ((promote ? 1 : 0) << 14) | 
+        ((drop ? 1 : 0) << 15) | ((piece & 0x1F) << 16) | ((captured & 0x1F) << 21);
+
+    const decodeFrom = (m) => m & 0x7F;
+    const decodeTo = (m) => (m >> 7) & 0x7F;
+    const decodePromote = (m) => ((m >> 14) & 1) === 1;
+    const decodeDrop = (m) => ((m >> 15) & 1) === 1;
+    const decodePiece = (m) => (m >> 16) & 0x1F;
+    const decodeCaptured = (m) => (m >> 21) & 0x1F;
+
+    // グローバル状態
+    let board = new Int8Array(81);
+    let hand = [new Int8Array(17), new Int8Array(17)]; // [先手, 後手][駒種]
+    let turn = 0; // 0=先手, 1=後手
+    let ply = 0;
+    let moveCount = 0;
+    let gameOver = false;
+
+    // UI状態
+    let mode = 'pvp';
+    let selectedPos = null;
+    let lastMovePos = -1;
+    let pendingMove = null;
+    let playerSide = 0; // プレイヤーの手番（0=先手, 1=後手）
+    let resignCount = 0; // 投了判定用カウンター
+    const RESIGN_THRESHOLD = -3000; // 投了閾値
+    const RESIGN_COUNT_LIMIT = 5;   // 連続回数
+
+    // 探索用
+    let nodes = 0;
+    let startTime = 0;
+    let timeLimit = 15000;
+    let stopped = false;
+
+    // 置換表（TypedArray使用）
+    const TT_SIZE = 1 << 20;
+    const TT_MASK = TT_SIZE - 1;
+    const ttHash = new Float64Array(TT_SIZE);
+    const ttDepth = new Int8Array(TT_SIZE);
+    const ttScore = new Int16Array(TT_SIZE);
+    const ttFlag = new Int8Array(TT_SIZE);
+    const ttMove = new Int32Array(TT_SIZE);
+    let ttHits = 0, ttStores = 0;
+
+    const TT_EXACT = 0, TT_LOWER = 1, TT_UPPER = 2;
+
+    // キラー手
+    const killers = new Int32Array(128 * 2);
+
+    // ヒストリー（簡略化）
+    const history = new Int32Array(81 * 81);
+
+    // Zobristハッシュテーブル
+    const zobristPiece = new Float64Array(81 * 33); // sq * pieceWithSide
+    const zobristHand = new Float64Array(2 * 17 * 19); // side * piece * count(max18)
+    let zobristTurn = 0;
+    let currentHash = 0;
+
+    function initZobrist() {
+        for (let i = 0; i < zobristPiece.length; i++) {
+            zobristPiece[i] = Math.random() * Number.MAX_SAFE_INTEGER;
+        }
+        for (let i = 0; i < zobristHand.length; i++) {
+            zobristHand[i] = Math.random() * Number.MAX_SAFE_INTEGER;
+        }
+        zobristTurn = Math.random() * Number.MAX_SAFE_INTEGER;
+    }
+
+    function pieceIndex(val) {
+        // -16～+16 → 0～32
+        return val + 16;
+    }
+
+    function computeHash() {
+        let h = 0;
+        for (let sq = 0; sq < 81; sq++) {
+            if (board[sq] !== 0) {
+                h ^= zobristPiece[sq * 33 + pieceIndex(board[sq])];
+            }
+        }
+        for (let s = 0; s < 2; s++) {
+            for (let p = 1; p <= 16; p++) {
+                const cnt = hand[s][p];
+                if (cnt > 0) {
+                    h ^= zobristHand[s * 17 * 19 + p * 19 + cnt];
+                }
+            }
+        }
+        if (turn === 1) h ^= zobristTurn;
+        return h;
+    }
+
+    // 利きテーブル（事前計算）
+    const ATTACK_TABLE = new Array(81);
+    const ATTACK_FU_S = new Int8Array(81);
+    const ATTACK_FU_G = new Int8Array(81);
+    const ATTACK_KEI_S = new Array(81);
+    const ATTACK_KEI_G = new Array(81);
+    const ATTACK_GIN_S = new Array(81);
+    const ATTACK_GIN_G = new Array(81);
+    const ATTACK_KIN_S = new Array(81);
+    const ATTACK_KIN_G = new Array(81);
+    const ATTACK_OU = new Array(81);
+    const ATTACK_ZOU_S = new Array(81);
+    const ATTACK_ZOU_G = new Array(81);
+
+    function initAttackTables() {
+        for (let sq = 0; sq < 81; sq++) {
+            const r = (sq / 9) | 0;
+            const c = sq % 9;
+            
+            ATTACK_FU_S[sq] = r > 0 ? sq - 9 : -1;
+            ATTACK_FU_G[sq] = r < 8 ? sq + 9 : -1;
+            
+            ATTACK_KEI_S[sq] = [];
+            if (r >= 2) {
+                if (c > 0) ATTACK_KEI_S[sq].push(sq - 19);
+                if (c < 8) ATTACK_KEI_S[sq].push(sq - 17);
+            }
+            
+            ATTACK_KEI_G[sq] = [];
+            if (r <= 6) {
+                if (c > 0) ATTACK_KEI_G[sq].push(sq + 17);
+                if (c < 8) ATTACK_KEI_G[sq].push(sq + 19);
+            }
+            
+            ATTACK_GIN_S[sq] = [];
+            ATTACK_GIN_G[sq] = [];
+            if (r > 0) {
+                ATTACK_GIN_S[sq].push(sq - 9);
+                if (c > 0) { ATTACK_GIN_S[sq].push(sq - 10); ATTACK_GIN_G[sq].push(sq - 10); }
+                if (c < 8) { ATTACK_GIN_S[sq].push(sq - 8); ATTACK_GIN_G[sq].push(sq - 8); }
+            }
+            if (r < 8) {
+                ATTACK_GIN_G[sq].push(sq + 9);
+                if (c > 0) { ATTACK_GIN_S[sq].push(sq + 8); ATTACK_GIN_G[sq].push(sq + 8); }
+                if (c < 8) { ATTACK_GIN_S[sq].push(sq + 10); ATTACK_GIN_G[sq].push(sq + 10); }
+            }
+            
+            ATTACK_KIN_S[sq] = [];
+            ATTACK_KIN_G[sq] = [];
+            if (r > 0) {
+                ATTACK_KIN_S[sq].push(sq - 9);
+                ATTACK_KIN_G[sq].push(sq - 9);
+                if (c > 0) ATTACK_KIN_S[sq].push(sq - 10);
+                if (c < 8) ATTACK_KIN_S[sq].push(sq - 8);
+            }
+            if (r < 8) {
+                ATTACK_KIN_S[sq].push(sq + 9);
+                ATTACK_KIN_G[sq].push(sq + 9);
+                if (c > 0) ATTACK_KIN_G[sq].push(sq + 8);
+                if (c < 8) ATTACK_KIN_G[sq].push(sq + 10);
+            }
+            if (c > 0) { ATTACK_KIN_S[sq].push(sq - 1); ATTACK_KIN_G[sq].push(sq - 1); }
+            if (c < 8) { ATTACK_KIN_S[sq].push(sq + 1); ATTACK_KIN_G[sq].push(sq + 1); }
+            
+            ATTACK_OU[sq] = [];
+            for (let dr = -1; dr <= 1; dr++) {
+                for (let dc = -1; dc <= 1; dc++) {
+                    if (dr === 0 && dc === 0) continue;
+                    const nr = r + dr, nc = c + dc;
+                    if (nr >= 0 && nr < 9 && nc >= 0 && nc < 9) {
+                        ATTACK_OU[sq].push(nr * 9 + nc);
+                    }
+                }
+            }
+            
+            // 象（真後ろ以外）
+            ATTACK_ZOU_S[sq] = [];
+            ATTACK_ZOU_G[sq] = [];
+            for (let dr = -1; dr <= 1; dr++) {
+                for (let dc = -1; dc <= 1; dc++) {
+                    if (dr === 0 && dc === 0) continue;
+                    const nr = r + dr, nc = c + dc;
+                    if (nr >= 0 && nr < 9 && nc >= 0 && nc < 9) {
+                        const nsq = nr * 9 + nc;
+                        if (!(dr === 1 && dc === 0)) ATTACK_ZOU_S[sq].push(nsq);
+                        if (!(dr === -1 && dc === 0)) ATTACK_ZOU_G[sq].push(nsq);
+                    }
+                }
+            }
+        }
+    }
+
+    // 飛び利き（香・角・飛）
+    function kyoAttacks(sq, side) {
+        const moves = [];
+        const dir = side === 0 ? -9 : 9;
+        let s = sq + dir;
+        while (s >= 0 && s < 81 && ((side === 0 && (s / 9 | 0) < (sq / 9 | 0)) || (side === 1 && (s / 9 | 0) > (sq / 9 | 0)))) {
+            moves.push(s);
+            if (board[s] !== 0) break;
+            s += dir;
+        }
+        return moves;
+    }
+
+    function kakuAttacks(sq) {
+        const moves = [];
+        const r = (sq / 9) | 0, c = sq % 9;
+        const dirs = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
+        for (const [dr, dc] of dirs) {
+            let nr = r + dr, nc = c + dc;
+            while (nr >= 0 && nr < 9 && nc >= 0 && nc < 9) {
+                const nsq = nr * 9 + nc;
+                moves.push(nsq);
+                if (board[nsq] !== 0) break;
+                nr += dr; nc += dc;
+            }
+        }
+        return moves;
+    }
+
+    function hiAttacks(sq) {
+        const moves = [];
+        const r = (sq / 9) | 0, c = sq % 9;
+        const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+        for (const [dr, dc] of dirs) {
+            let nr = r + dr, nc = c + dc;
+            while (nr >= 0 && nr < 9 && nc >= 0 && nc < 9) {
+                const nsq = nr * 9 + nc;
+                moves.push(nsq);
+                if (board[nsq] !== 0) break;
+                nr += dr; nc += dc;
+            }
+        }
+        return moves;
+    }
+
+    // 指定マスへの利きがあるか（高速版）
+    function isAttacked(sq, bySide) {
+        const sign = bySide === 0 ? 1 : -1;
+        
+        // 歩
+        const fuSq = bySide === 0 ? sq + 9 : sq - 9;
+        if (fuSq >= 0 && fuSq < 81 && board[fuSq] === sign * FU) return true;
+        
+        // 桂馬
+        const keiArr = bySide === 0 ? ATTACK_KEI_G[sq] : ATTACK_KEI_S[sq];
+        for (let i = 0; i < keiArr.length; i++) {
+            if (board[keiArr[i]] === sign * KEI) return true;
+        }
+        
+        // 銀
+        const ginArr = bySide === 0 ? ATTACK_GIN_G[sq] : ATTACK_GIN_S[sq];
+        for (let i = 0; i < ginArr.length; i++) {
+            if (board[ginArr[i]] === sign * GIN) return true;
+        }
+        
+        // 金・成駒
+        const kinArr = bySide === 0 ? ATTACK_KIN_G[sq] : ATTACK_KIN_S[sq];
+        for (let i = 0; i < kinArr.length; i++) {
+            const v = board[kinArr[i]];
+            const av = v * sign;
+            if (av === KIN || av === TO || av === NKYO || av === NKEI || av === NGIN) return true;
+        }
+        
+        // 玉・太子
+        for (let i = 0; i < ATTACK_OU[sq].length; i++) {
+            const v = board[ATTACK_OU[sq][i]];
+            const av = v * sign;
+            if (av === OU || av === TAISHI) return true;
+        }
+        
+        // 象
+        const zouArr = bySide === 0 ? ATTACK_ZOU_G[sq] : ATTACK_ZOU_S[sq];
+        for (let i = 0; i < zouArr.length; i++) {
+            if (board[zouArr[i]] === sign * ZOU) return true;
+        }
+        
+        // 香車
+        const kyoDir = bySide === 0 ? 9 : -9;
+        let ks = sq + kyoDir;
+        while (ks >= 0 && ks < 81) {
+            const kr = (ks / 9) | 0;
+            const sqr = (sq / 9) | 0;
+            if ((bySide === 0 && kr <= sqr) || (bySide === 1 && kr >= sqr)) break;
+            const v = board[ks];
+            if (v !== 0) {
+                if (v === sign * KYO) return true;
+                break;
+            }
+            ks += kyoDir;
+        }
+        
+        // 角・馬
+        const r = (sq / 9) | 0, c = sq % 9;
+        const diagDirs = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
+        for (const [dr, dc] of diagDirs) {
+            let nr = r + dr, nc = c + dc;
+            while (nr >= 0 && nr < 9 && nc >= 0 && nc < 9) {
+                const v = board[nr * 9 + nc];
+                if (v !== 0) {
+                    const av = v * sign;
+                    if (av === KAKU || av === UMA) return true;
+                    break;
+                }
+                nr += dr; nc += dc;
+            }
+        }
+        
+        // 飛車・龍
+        const orthDirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+        for (const [dr, dc] of orthDirs) {
+            let nr = r + dr, nc = c + dc;
+            while (nr >= 0 && nr < 9 && nc >= 0 && nc < 9) {
+                const v = board[nr * 9 + nc];
+                if (v !== 0) {
+                    const av = v * sign;
+                    if (av === HI || av === RYU) return true;
+                    break;
+                }
+                nr += dr; nc += dc;
+            }
+        }
+        
+        // 馬の縦横1マス
+        for (const [dr, dc] of orthDirs) {
+            const nr = r + dr, nc = c + dc;
+            if (nr >= 0 && nr < 9 && nc >= 0 && nc < 9) {
+                if (board[nr * 9 + nc] === sign * UMA) return true;
+            }
+        }
+        
+        // 龍の斜め1マス
+        for (const [dr, dc] of diagDirs) {
+            const nr = r + dr, nc = c + dc;
+            if (nr >= 0 && nr < 9 && nc >= 0 && nc < 9) {
+                if (board[nr * 9 + nc] === sign * RYU) return true;
+            }
+        }
+        
+        return false;
+    }
+
+    // 王手判定
+    function isInCheck(side) {
+        const sign = side === 0 ? 1 : -1;
+        for (let sq = 0; sq < 81; sq++) {
+            if (board[sq] === sign * OU) {
+                return isAttacked(sq, 1 - side);
+            }
+        }
+        return true;
+    }
+
+    // 移動生成
+    function generateMoves(moves) {
+        let idx = 0;
+        const side = turn;
+        const sign = side === 0 ? 1 : -1;
+        const enemy = 1 - side;
+        const enemySign = -sign;
+        
+        for (let sq = 0; sq < 81; sq++) {
+            const v = board[sq];
+            if (v === 0 || (v > 0) !== (side === 0)) continue;
+            
+            const pt = v * sign; // 絶対値
+            const r = (sq / 9) | 0;
+            const c = sq % 9;
+            
+            let targets = [];
+            
+            switch (pt) {
+                case FU:
+                    const fuTo = side === 0 ? ATTACK_FU_S[sq] : ATTACK_FU_G[sq];
+                    if (fuTo >= 0) targets.push(fuTo);
+                    break;
+                case KYO:
+                    targets = kyoAttacks(sq, side);
+                    break;
+                case KEI:
+                    targets = side === 0 ? ATTACK_KEI_S[sq] : ATTACK_KEI_G[sq];
+                    break;
+                case GIN:
+                    targets = side === 0 ? ATTACK_GIN_S[sq] : ATTACK_GIN_G[sq];
+                    break;
+                case KIN: case TO: case NKYO: case NKEI: case NGIN:
+                    targets = side === 0 ? ATTACK_KIN_S[sq] : ATTACK_KIN_G[sq];
+                    break;
+                case KAKU:
+                    targets = kakuAttacks(sq);
+                    break;
+                case HI:
+                    targets = hiAttacks(sq);
+                    break;
+                case UMA:
+                    targets = kakuAttacks(sq).concat(ATTACK_OU[sq]);
+                    break;
+                case RYU:
+                    targets = hiAttacks(sq).concat(ATTACK_OU[sq]);
+                    break;
+                case OU: case TAISHI:
+                    targets = ATTACK_OU[sq];
+                    break;
+                case ZOU:
+                    targets = side === 0 ? ATTACK_ZOU_S[sq] : ATTACK_ZOU_G[sq];
+                    break;
+            }
+            
+            for (let i = 0; i < targets.length; i++) {
+                const to = targets[i];
+                const tv = board[to];
+                if (tv !== 0 && (tv > 0) === (side === 0)) continue;
+                
+                const toR = (to / 9) | 0;
+                const captured = tv === 0 ? 0 : UNPROMOTE[tv * enemySign];
+                
+                const canPromote = PROMOTE_MAP[pt] !== 0 &&
+                    ((side === 0 && (r <= 2 || toR <= 2)) ||
+                     (side === 1 && (r >= 6 || toR >= 6)));
+                
+                const mustPromote = 
+                    ((pt === FU || pt === KYO) && ((side === 0 && toR === 0) || (side === 1 && toR === 8))) ||
+                    (pt === KEI && ((side === 0 && toR <= 1) || (side === 1 && toR >= 7)));
+                
+                if (mustPromote) {
+                    moves[idx++] = encodeMove(sq, to, true, false, pt, captured);
+                } else {
+                    moves[idx++] = encodeMove(sq, to, false, false, pt, captured);
+                    if (canPromote) {
+                        moves[idx++] = encodeMove(sq, to, true, false, pt, captured);
+                    }
+                }
+            }
+        }
+        
+        // 持ち駒打ち（象は持ち駒にならないので除外）
+        const dropPieces = [FU, KYO, KEI, GIN, KIN, KAKU, HI];
+        for (let pi = 0; pi < dropPieces.length; pi++) {
+            const pt = dropPieces[pi];
+            if (hand[side][pt] === 0) continue;
+            
+            // 二歩チェック用：各列に歩があるか
+            let fuCols = 0;
+            if (pt === FU) {
+                for (let sq = 0; sq < 81; sq++) {
+                    if (board[sq] === sign * FU) {
+                        fuCols |= (1 << (sq % 9));
+                    }
+                }
+            }
+            
+            for (let sq = 0; sq < 81; sq++) {
+                if (board[sq] !== 0) continue;
+                
+                const r = (sq / 9) | 0;
+                const c = sq % 9;
+                
+                if (pt === FU || pt === KYO) {
+                    if ((side === 0 && r === 0) || (side === 1 && r === 8)) continue;
+                }
+                if (pt === KEI) {
+                    if ((side === 0 && r <= 1) || (side === 1 && r >= 7)) continue;
+                }
+                if (pt === FU && (fuCols & (1 << c))) continue;
+                
+                moves[idx++] = encodeMove(127, sq, false, true, pt, 0);
+            }
+        }
+        
+        return idx;
+    }
+
+    // Make/Unmake用の履歴
+    const moveHistory = new Int32Array(512);
+    const capturedHistory = new Int8Array(512);
+    const hashHistory = new Float64Array(512);
+    let historyIdx = 0;
+
+    function makeMove(m) {
+        hashHistory[historyIdx] = currentHash;
+        moveHistory[historyIdx] = m;
+        
+        const from = decodeFrom(m);
+        const to = decodeTo(m);
+        const promote = decodePromote(m);
+        const drop = decodeDrop(m);
+        const piece = decodePiece(m);
+        const side = turn;
+        const sign = side === 0 ? 1 : -1;
+        
+        if (drop) {
+            board[to] = sign * piece;
+            hand[side][piece]--;
+            currentHash ^= zobristPiece[to * 33 + pieceIndex(board[to])];
+            currentHash ^= zobristHand[side * 17 * 19 + piece * 19 + hand[side][piece] + 1];
+            currentHash ^= zobristHand[side * 17 * 19 + piece * 19 + hand[side][piece]];
+        } else {
+            const captured = board[to];
+            capturedHistory[historyIdx] = captured;
+            
+            if (captured !== 0) {
+                currentHash ^= zobristPiece[to * 33 + pieceIndex(captured)];
+                const capPiece = UNPROMOTE[captured * -sign];
+                // 象・太子は持ち駒にならない
+                if (capPiece !== ZOU && capPiece !== TAISHI) {
+                    const oldCnt = hand[side][capPiece];
+                    hand[side][capPiece]++;
+                    currentHash ^= zobristHand[side * 17 * 19 + capPiece * 19 + oldCnt];
+                    currentHash ^= zobristHand[side * 17 * 19 + capPiece * 19 + oldCnt + 1];
+                }
+            }
+            
+            currentHash ^= zobristPiece[from * 33 + pieceIndex(board[from])];
+            
+            const newPiece = promote ? sign * PROMOTE_MAP[piece] : board[from];
+            board[to] = newPiece;
+            board[from] = 0;
+            
+            currentHash ^= zobristPiece[to * 33 + pieceIndex(newPiece)];
+        }
+        
+        historyIdx++;
+        turn = 1 - turn;
+        ply++;
+        currentHash ^= zobristTurn;
+    }
+
+    function unmakeMove(m) {
+        historyIdx--;
+        turn = 1 - turn;
+        ply--;
+        currentHash = hashHistory[historyIdx];
+        
+        const from = decodeFrom(m);
+        const to = decodeTo(m);
+        const promote = decodePromote(m);
+        const drop = decodeDrop(m);
+        const piece = decodePiece(m);
+        const side = turn;
+        const sign = side === 0 ? 1 : -1;
+        
+        if (drop) {
+            board[to] = 0;
+            hand[side][piece]++;
+        } else {
+            const captured = capturedHistory[historyIdx];
+            
+            board[from] = sign * piece;
+            board[to] = captured;
+            
+            if (captured !== 0) {
+                const capPiece = UNPROMOTE[captured * -sign];
+                // 象・太子は持ち駒にならないのでデクリメント不要
+                if (capPiece !== ZOU && capPiece !== TAISHI) {
+                    hand[side][capPiece]--;
+                }
+            }
+        }
+    }
+
+    // ====================================
+    // 評価関数（強化版）
+    // ====================================
+    
+    // Piece-Square Tables（先手視点、後手は反転）
+    // 値は位置ボーナス（センチポーン単位）
+    
+    // 歩：前進するほど価値が上がる、中央が若干有利
+    const PST_FU = new Int8Array([
+         0,  0,  0,  0,  0,  0,  0,  0,  0,  // 1段目（成れる）
+        90, 90, 90, 90, 90, 90, 90, 90, 90,  // 2段目
+        30, 35, 40, 45, 50, 45, 40, 35, 30,  // 3段目
+        10, 15, 20, 25, 30, 25, 20, 15, 10,  // 4段目
+         5,  8, 10, 15, 20, 15, 10,  8,  5,  // 5段目
+         0,  3,  5,  8, 10,  8,  5,  3,  0,  // 6段目
+         0,  0,  0,  0,  0,  0,  0,  0,  0,  // 7段目（初期位置）
+         0,  0,  0,  0,  0,  0,  0,  0,  0,  // 8段目
+         0,  0,  0,  0,  0,  0,  0,  0,  0   // 9段目
+    ]);
+    
+    // 銀：前方中央が強い
+    const PST_GIN = new Int8Array([
+        -5, -5,  0,  5, 10,  5,  0, -5, -5,
+         0,  5, 10, 15, 20, 15, 10,  5,  0,
+         5, 10, 15, 20, 25, 20, 15, 10,  5,
+         5, 10, 15, 18, 20, 18, 15, 10,  5,
+         0,  5, 10, 12, 15, 12, 10,  5,  0,
+         0,  0,  5,  8, 10,  8,  5,  0,  0,
+         0,  0,  0,  5,  5,  5,  0,  0,  0,
+        -5, -5,  0,  0,  0,  0,  0, -5, -5,
+       -10,-10, -5, -5, -5, -5, -5,-10,-10
+    ]);
+    
+    // 金：玉の近くにいると良い、前線に出過ぎは危険
+    const PST_KIN = new Int8Array([
+       -10,-10,  0,  5,  5,  5,  0,-10,-10,
+         0,  5, 10, 15, 15, 15, 10,  5,  0,
+         5, 10, 15, 18, 20, 18, 15, 10,  5,
+         5,  8, 12, 15, 18, 15, 12,  8,  5,
+         0,  5, 10, 12, 15, 12, 10,  5,  0,
+         0,  0,  5,  8, 10,  8,  5,  0,  0,
+         5,  5, 10, 12, 15, 12, 10,  5,  5,
+         5, 10, 10, 15, 15, 15, 10, 10,  5,
+         0,  5,  5, 10, 10, 10,  5,  5,  0
+    ]);
+    
+    // 角：中央が強い、敵陣は成れるので更に良い
+    const PST_KAKU = new Int8Array([
+        20, 15, 10, 10, 10, 10, 10, 15, 20,
+        15, 25, 15, 15, 15, 15, 15, 25, 15,
+        10, 15, 30, 20, 20, 20, 30, 15, 10,
+        10, 15, 20, 35, 25, 35, 20, 15, 10,
+        10, 15, 20, 25, 40, 25, 20, 15, 10,
+        10, 15, 20, 35, 25, 35, 20, 15, 10,
+        10, 15, 30, 20, 20, 20, 30, 15, 10,
+        15, 25, 15, 15, 15, 15, 15, 25, 15,
+        20, 15, 10, 10, 10, 10, 10, 15, 20
+    ]);
+    
+    // 飛車：敵陣2段目が強い、中央より端が良い
+    const PST_HI = new Int8Array([
+        25, 20, 15, 10, 10, 10, 15, 20, 25,
+        30, 25, 20, 15, 15, 15, 20, 25, 30,
+        20, 20, 15, 12, 12, 12, 15, 20, 20,
+        15, 15, 12, 10, 10, 10, 12, 15, 15,
+        10, 10, 10,  8,  8,  8, 10, 10, 10,
+        10, 10, 10,  8,  8,  8, 10, 10, 10,
+        10, 10, 10,  5,  5,  5, 10, 10, 10,
+        15, 15, 10,  5, -5,  5, 10, 15, 15,
+        20, 15, 10,  5,  0,  5, 10, 15, 20
+    ]);
+    
+    // 玉：序中盤は端で囲う、終盤は中央へ
+    const PST_OU_OPENING = new Int8Array([
+       -50,-40,-30,-30,-30,-30,-30,-40,-50,
+       -40,-30,-20,-20,-20,-20,-20,-30,-40,
+       -30,-20,-10,-10,-10,-10,-10,-20,-30,
+       -30,-20,-10, -5, -5, -5,-10,-20,-30,
+       -30,-20,-10, -5,  0, -5,-10,-20,-30,
+       -20,-10,  0,  5,  5,  5,  0,-10,-20,
+       -10,  0, 10, 15, 10, 15, 10,  0,-10,
+         0, 15, 20, 10,  5, 10, 20, 15,  0,
+        20, 30, 25, 10,  0, 10, 25, 30, 20
+    ]);
+    
+    const PST_OU_ENDGAME = new Int8Array([
+       -30,-20,-10, -5,  0, -5,-10,-20,-30,
+       -20,-10,  0,  5, 10,  5,  0,-10,-20,
+       -10,  0, 10, 15, 20, 15, 10,  0,-10,
+        -5,  5, 15, 20, 25, 20, 15,  5, -5,
+         0, 10, 20, 25, 30, 25, 20, 10,  0,
+        -5,  5, 15, 20, 25, 20, 15,  5, -5,
+       -10,  0, 10, 15, 20, 15, 10,  0,-10,
+       -20,-10,  0,  5, 10,  5,  0,-10,-20,
+       -30,-20,-10, -5,  0, -5,-10,-20,-30
+    ]);
+    
+    // 象：中央前方が強い
+    const PST_ZOU = new Int8Array([
+         0,  5, 10, 15, 20, 15, 10,  5,  0,
+         5, 15, 20, 25, 30, 25, 20, 15,  5,
+        10, 20, 25, 30, 35, 30, 25, 20, 10,
+        10, 18, 22, 28, 32, 28, 22, 18, 10,
+         5, 12, 18, 22, 25, 22, 18, 12,  5,
+         0,  8, 12, 15, 18, 15, 12,  8,  0,
+         0,  5,  8, 10, 12, 10,  8,  5,  0,
+         0,  0,  5,  5,  8,  5,  5,  0,  0,
+         0,  0,  0,  0,  0,  0,  0,  0,  0
+    ]);
+    
+    // PST参照（後手は盤面反転）
+    function getPstBonus(pt, sq, side) {
+        const idx = side === 0 ? sq : (80 - sq);
+        switch (pt) {
+            case FU: return PST_FU[idx];
+            case GIN: return PST_GIN[idx];
+            case KIN: case TO: case NKYO: case NKEI: case NGIN: return PST_KIN[idx];
+            case KAKU: return PST_KAKU[idx];
+            case HI: return PST_HI[idx];
+            case UMA: return PST_KAKU[idx] + 20; // 馬は角+ボーナス
+            case RYU: return PST_HI[idx] + 25;   // 龍は飛+ボーナス
+            case ZOU: return PST_ZOU[idx];
+            case TAISHI: return PST_ZOU[idx] + 15;
+            default: return 0;
+        }
+    }
+    
+    // 局面フェーズ計算（0=序盤、256=終盤）
+    function getPhase() {
+        let phase = 0;
+        // 大駒が減ると終盤に近づく
+        for (let sq = 0; sq < 81; sq++) {
+            const v = board[sq];
+            const pt = v > 0 ? v : -v;
+            if (pt === HI || pt === RYU) phase += 44;
+            else if (pt === KAKU || pt === UMA) phase += 32;
+            else if (pt === KIN || pt === GIN) phase += 18;
+            else if (pt === KYO || pt === KEI) phase += 8;
+        }
+        // 持ち駒も考慮
+        for (let s = 0; s < 2; s++) {
+            phase += hand[s][HI] * 44;
+            phase += hand[s][KAKU] * 32;
+            phase += hand[s][KIN] * 18;
+            phase += hand[s][GIN] * 18;
+        }
+        return Math.min(256, phase);
+    }
+    
+    // 玉の安全度評価（強化版）
+    function evalKingSafety(kingSq, side, phase) {
+        if (kingSq < 0) return -10000;
+        
+        let safety = 0;
+        const kr = (kingSq / 9) | 0;
+        const kc = kingSq % 9;
+        const sign = side === 0 ? 1 : -1;
+        const enemySign = -sign;
+        
+        // 1. 周囲の味方駒（守り駒）
+        let defenders = 0;
+        let goldSilverNear = 0;
+        for (let i = 0; i < ATTACK_OU[kingSq].length; i++) {
+            const nsq = ATTACK_OU[kingSq][i];
+            const v = board[nsq];
+            if (v * sign > 0) {
+                defenders++;
+                const pt = v * sign;
+                if (pt === KIN || pt === GIN || pt === TO || pt === NKYO || pt === NKEI || pt === NGIN) {
+                    goldSilverNear++;
+                }
+            }
+        }
+        safety += defenders * 25 + goldSilverNear * 20;
+        
+        // 2. 玉の位置評価（フェーズで補間）
+        const openingBonus = side === 0 ? PST_OU_OPENING[kingSq] : PST_OU_OPENING[80 - kingSq];
+        const endgameBonus = side === 0 ? PST_OU_ENDGAME[kingSq] : PST_OU_ENDGAME[80 - kingSq];
+        safety += ((openingBonus * phase) + (endgameBonus * (256 - phase))) >> 8;
+        
+        // 3. 玉の前方の空きマス（危険）
+        const forward = side === 0 ? -1 : 1;
+        let openFiles = 0;
+        for (let dc = -1; dc <= 1; dc++) {
+            const nc = kc + dc;
+            if (nc < 0 || nc > 8) continue;
+            let nr = kr + forward;
+            if (nr >= 0 && nr < 9 && board[nr * 9 + nc] === 0) {
+                openFiles++;
+            }
+        }
+        safety -= openFiles * 15;
+        
+        // 4. 敵の大駒との距離
+        for (let sq = 0; sq < 81; sq++) {
+            const v = board[sq];
+            if (v * enemySign > 0) {
+                const pt = v * enemySign;
+                if (pt === HI || pt === RYU || pt === KAKU || pt === UMA) {
+                    const r = (sq / 9) | 0;
+                    const c = sq % 9;
+                    const dist = Math.abs(kr - r) + Math.abs(kc - c);
+                    if (dist <= 3) {
+                        safety -= (4 - dist) * 30;
+                    }
+                }
+            }
+        }
+        
+        // 5. 敵の持ち駒による脅威
+        const enemySide = 1 - side;
+        if (hand[enemySide][HI] > 0) safety -= 40;
+        if (hand[enemySide][KAKU] > 0) safety -= 35;
+        if (hand[enemySide][KIN] > 0) safety -= 20;
+        if (hand[enemySide][GIN] > 0) safety -= 15;
+        
+        return safety;
+    }
+    
+    // 駒の働き評価
+    function evalPieceMobility(sq, pt, side) {
+        let mobility = 0;
+        const sign = side === 0 ? 1 : -1;
+        
+        // 大駒の利きの数をカウント
+        if (pt === KAKU || pt === UMA) {
+            const attacks = kakuAttacks(sq);
+            mobility += attacks.length * 4;
+        } else if (pt === HI || pt === RYU) {
+            const attacks = hiAttacks(sq);
+            mobility += attacks.length * 3;
+        }
+        
+        // 成駒の敵陣侵入ボーナス
+        const r = (sq / 9) | 0;
+        if (pt === UMA || pt === RYU) {
+            if ((side === 0 && r <= 2) || (side === 1 && r >= 6)) {
+                mobility += 30;
+            }
+        }
+        
+        return mobility;
+    }
+    
+    // 評価関数本体
+    function evaluate() {
+        let score = 0;
+        let senteKingSq = -1, goteKingSq = -1;
+        
+        const phase = getPhase();
+        
+        // 盤上の駒
+        for (let sq = 0; sq < 81; sq++) {
+            const v = board[sq];
+            if (v === 0) continue;
+            
+            const side = v > 0 ? 0 : 1;
+            const pt = v > 0 ? v : -v;
+            const sign = v > 0 ? 1 : -1;
+            
+            // 玉の位置を記録
+            if (pt === OU) {
+                if (side === 0) senteKingSq = sq;
+                else goteKingSq = sq;
+            }
+            
+            // 1. 基本駒価値
+            score += sign * PIECE_VALUES[pt];
+            
+            // 2. 位置ボーナス（PST）
+            score += sign * getPstBonus(pt, sq, side);
+            
+            // 3. 駒の働き
+            score += sign * evalPieceMobility(sq, pt, side);
+        }
+        
+        // 持ち駒（使える駒は価値が高い）
+        for (let p = 1; p <= 16; p++) {
+            // 持ち駒は盤上より少し価値が高い（打てる柔軟性）
+            const handBonus = 1.12;
+            score += hand[0][p] * PIECE_VALUES[p] * handBonus;
+            score -= hand[1][p] * PIECE_VALUES[p] * handBonus;
+        }
+        
+        // 玉の安全度
+        score += evalKingSafety(senteKingSq, 0, phase);
+        score -= evalKingSafety(goteKingSq, 1, phase);
+        
+        // 手番ボーナス（先に指せる方が有利）
+        const tempoBonus = 15;
+        score += turn === 0 ? tempoBonus : -tempoBonus;
+        
+        return turn === 0 ? score : -score;
+    }
+
+    // 静止探索
+    function quiesce(alpha, beta, depth) {
+        nodes++;
+        
+        const standPat = evaluate();
+        if (standPat >= beta) return beta;
+        if (alpha < standPat) alpha = standPat;
+        if (depth <= -3) return standPat;
+        
+        const moves = new Int32Array(256);
+        const cnt = generateMoves(moves);
+        
+        for (let i = 0; i < cnt; i++) {
+            const m = moves[i];
+            if (decodeDrop(m)) continue;
+            if (decodeCaptured(m) === 0) continue;
+            
+            makeMove(m);
+            if (isInCheck(1 - turn)) {
+                unmakeMove(m);
+                continue;
+            }
+            
+            const score = -quiesce(-beta, -alpha, depth - 1);
+            unmakeMove(m);
+            
+            if (score >= beta) return beta;
+            if (score > alpha) alpha = score;
+        }
+        
+        return alpha;
+    }
+
+    // Move Ordering用スコア
+    function scoreMove(m, ttMove, plyIdx) {
+        if (m === ttMove) return 1000000;
+        
+        let score = 0;
+        const captured = decodeCaptured(m);
+        if (captured > 0) {
+            score += 10000 + PIECE_VALUES[captured] * 10 - PIECE_VALUES[decodePiece(m)];
+        }
+        if (decodePromote(m)) score += 5000;
+        
+        // キラー手
+        if (killers[plyIdx * 2] === m) score += 9000;
+        else if (killers[plyIdx * 2 + 1] === m) score += 8000;
+        
+        // ヒストリー
+        if (!decodeDrop(m)) {
+            score += history[decodeFrom(m) * 81 + decodeTo(m)];
+        }
+        
+        return score;
+    }
+
+    // アルファベータ
+    function alphaBeta(depth, alpha, beta, nullOk) {
+        nodes++;
+        
+        if ((nodes & 4095) === 0) {
+            if (performance.now() - startTime > timeLimit) {
+                stopped = true;
+                return 0;
+            }
+        }
+        
+        if (stopped) return 0;
+        
+        const origAlpha = alpha;
+        
+        // TT probe
+        const ttIdx = ((currentHash | 0) & TT_MASK) >>> 0;
+        let ttHit = false;
+        let ttBestMove = 0;
+        if (ttHash[ttIdx] === currentHash) {
+            ttHits++;
+            ttHit = true;
+            ttBestMove = ttMove[ttIdx];
+            if (ttDepth[ttIdx] >= depth) {
+                const flag = ttFlag[ttIdx];
+                const sc = ttScore[ttIdx];
+                if (flag === TT_EXACT) return sc;
+                if (flag === TT_LOWER && sc >= beta) return sc;
+                if (flag === TT_UPPER && sc <= alpha) return sc;
+            }
+        }
+        
+        if (depth <= 0) {
+            return quiesce(alpha, beta, 0);
+        }
+        
+        const inCheck = isInCheck(turn);
+        
+        // Null Move
+        if (nullOk && !inCheck && depth >= 3) {
+            turn = 1 - turn;
+            ply++;
+            currentHash ^= zobristTurn;
+            const nullScore = -alphaBeta(depth - 3, -beta, -beta + 1, false);
+            turn = 1 - turn;
+            ply--;
+            currentHash ^= zobristTurn;
+            if (nullScore >= beta && !stopped) return beta;
+        }
+        
+        const moves = new Int32Array(512);
+        const cnt = generateMoves(moves);
+        
+        // スコアでソート
+        const scores = new Int32Array(cnt);
+        for (let i = 0; i < cnt; i++) {
+            scores[i] = scoreMove(moves[i], ttBestMove, ply);
+        }
+        
+        // 選択ソート（上位のみ）
+        for (let i = 0; i < cnt - 1; i++) {
+            let best = i;
+            for (let j = i + 1; j < cnt; j++) {
+                if (scores[j] > scores[best]) best = j;
+            }
+            if (best !== i) {
+                const tm = moves[i]; moves[i] = moves[best]; moves[best] = tm;
+                const ts = scores[i]; scores[i] = scores[best]; scores[best] = ts;
+            }
+        }
+        
+        let bestMove = 0;
+        let bestScore = -100000;
+        let legalMoves = 0;
+        
+        for (let i = 0; i < cnt; i++) {
+            const m = moves[i];
+            
+            makeMove(m);
+            if (isInCheck(1 - turn)) {
+                unmakeMove(m);
+                continue;
+            }
+            legalMoves++;
+            
+            let score;
+            if (legalMoves === 1) {
+                score = -alphaBeta(depth - 1, -beta, -alpha, true);
+            } else {
+                // LMR
+                if (legalMoves >= 4 && depth >= 3 && !inCheck && 
+                    !decodePromote(m) && decodeCaptured(m) === 0) {
+                    score = -alphaBeta(depth - 2, -alpha - 1, -alpha, true);
+                    if (score > alpha && !stopped) {
+                        score = -alphaBeta(depth - 1, -beta, -alpha, true);
+                    }
+                } else {
+                    score = -alphaBeta(depth - 1, -alpha - 1, -alpha, true);
+                    if (score > alpha && score < beta && !stopped) {
+                        score = -alphaBeta(depth - 1, -beta, -alpha, true);
+                    }
+                }
+            }
+            
+            unmakeMove(m);
+            
+            if (stopped) return 0;
+            
+            if (score > bestScore) {
+                bestScore = score;
+                bestMove = m;
+                if (score > alpha) {
+                    alpha = score;
+                    if (score >= beta) {
+                        // キラー・ヒストリー更新
+                        if (decodeCaptured(m) === 0) {
+                            if (killers[ply * 2] !== m) {
+                                killers[ply * 2 + 1] = killers[ply * 2];
+                                killers[ply * 2] = m;
+                            }
+                            if (!decodeDrop(m)) {
+                                history[decodeFrom(m) * 81 + decodeTo(m)] += depth * depth;
+                            }
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+        
+        if (legalMoves === 0) {
+            return -15000 + ply;
+        }
+        
+        // TT store
+        let flag = TT_EXACT;
+        if (bestScore <= origAlpha) flag = TT_UPPER;
+        else if (bestScore >= beta) flag = TT_LOWER;
+        
+        ttHash[ttIdx] = currentHash;
+        ttDepth[ttIdx] = depth;
+        ttScore[ttIdx] = bestScore;
+        ttFlag[ttIdx] = flag;
+        ttMove[ttIdx] = bestMove;
+        ttStores++;
+        
+        return bestScore;
+    }
+
+    // 反復深化
+    function iterativeDeepening(maxTime) {
+        nodes = 0;
+        startTime = performance.now();
+        timeLimit = maxTime;
+        stopped = false;
+        ttHits = 0;
+        ttStores = 0;
+        
+        let bestMove = 0;
+        let bestScore = 0;
+        let completedDepth = 0;
+        
+        const moves = new Int32Array(512);
+        const cnt = generateMoves(moves);
+        
+        // 合法手フィルタ
+        let legal = [];
+        for (let i = 0; i < cnt; i++) {
+            makeMove(moves[i]);
+            if (!isInCheck(1 - turn)) {
+                legal.push(moves[i]);
+            }
+            unmakeMove(moves[i]);
+        }
+        
+        if (legal.length === 0) return { move: 0, score: 0, depth: 0 };
+        if (legal.length === 1) return { move: legal[0], score: 0, depth: 1 };
+        
+        bestMove = legal[0];
+        
+        for (let depth = 1; depth <= 30; depth++) {
+            const score = alphaBeta(depth, -100000, 100000, true);
+            
+            if (stopped) break;
+            
+            // TTから最善手取得
+            const ttIdx = ((currentHash | 0) & TT_MASK) >>> 0;
+            if (ttHash[ttIdx] === currentHash && ttMove[ttIdx] !== 0) {
+                bestMove = ttMove[ttIdx];
+            }
+            
+            bestScore = score;
+            completedDepth = depth;
+            
+            // 詰みが見えたら、最短詰みを探すためあと2手だけ深く読む
+            if (Math.abs(score) > 14000) {
+                // 詰み発見後、追加で2深度だけ探索
+                for (let extra = 1; extra <= 2; extra++) {
+                    const extraScore = alphaBeta(depth + extra, -100000, 100000, true);
+                    if (stopped) break;
+                    if (ttHash[ttIdx] === currentHash && ttMove[ttIdx] !== 0) {
+                        bestMove = ttMove[ttIdx];
+                    }
+                    bestScore = extraScore;
+                    completedDepth = depth + extra;
+                }
+                break;
+            }
+            
+            const elapsed = performance.now() - startTime;
+            if (elapsed > maxTime * 0.5) break;
+        }
+        
+        return { move: bestMove, score: bestScore, depth: completedDepth };
+    }
+
+    // ====================================
+    // ゲーム管理
+    // ====================================
+    function setupInitial() {
+        board.fill(0);
+        hand[0].fill(0);
+        hand[1].fill(0);
+        
+        // 後手陣
+        const backRow = [KYO, KEI, GIN, KIN, OU, KIN, GIN, KEI, KYO];
+        for (let c = 0; c < 9; c++) {
+            board[c] = -backRow[c];
+            board[72 + c] = backRow[c];
+        }
+        
+        board[10] = -HI; board[16] = -KAKU;
+        board[13] = -ZOU;
+        board[64] = KAKU; board[70] = HI;
+        board[67] = ZOU;
+        
+        for (let c = 0; c < 9; c++) {
+            board[18 + c] = -FU;
+            board[54 + c] = FU;
+        }
+        
+        turn = 0;
+        ply = 0;
+        moveCount = 0;
+        historyIdx = 0;
+        currentHash = computeHash();
+    }
+
+    function initGame() {
+        initZobrist();
+        initAttackTables();
+        setupInitial();
+        
+        // TT・キラー・ヒストリークリア
+        ttHash.fill(0);
+        ttDepth.fill(0);
+        killers.fill(0);
+        history.fill(0);
+        
+        selectedPos = null;
+        lastMovePos = -1;
+        pendingMove = null;
+        gameOver = false;
+        resignCount = 0; // 投了カウンターリセット
+        
+        // AI対局時はランダムで先手後手を決定
+        if (mode === 'ai') {
+            playerSide = Math.random() < 0.5 ? 0 : 1;
+            const sideText = playerSide === 0 ? 'あなたは先手（下側）です' : 'あなたは後手（上側）です';
+            document.getElementById('status').textContent = sideText;
+        } else {
+            playerSide = 0;
+        }
+        
+        updateUI();
+        
+        // AIが先手の場合、すぐにAIの手番
+        if (mode === 'ai' && playerSide === 1) {
+            setTimeout(aiMove, 500);
+        }
+    }
+
+    function aiMove() {
+        document.getElementById('thinking-overlay').style.display = 'block';
+
+        setTimeout(() => {
+            const t0 = performance.now();
+            
+            let result;
+            
+            // 最初の1手だけランダム
+            if (moveCount === 0) {
+                const moves = new Int32Array(512);
+                const cnt = generateMoves(moves);
+                const legal = [];
+                for (let i = 0; i < cnt; i++) {
+                    makeMove(moves[i]);
+                    if (!isInCheck(1 - turn)) legal.push(moves[i]);
+                    unmakeMove(moves[i]);
+                }
+                result = { move: legal[(Math.random() * legal.length) | 0], score: 0, depth: 1 };
+            } else {
+                result = iterativeDeepening(15000);
+            }
+            
+            const elapsed = performance.now() - t0;
+            const nps = elapsed > 0 ? (nodes / elapsed * 1000) | 0 : 0;
+            
+            document.getElementById('statDepth').textContent = result.depth + '手先';
+            document.getElementById('statNodes').textContent = nodes.toLocaleString();
+            document.getElementById('statNps').textContent = nps.toLocaleString() + ' n/s';
+            document.getElementById('statTime').textContent = (elapsed / 1000).toFixed(2) + '秒';
+            document.getElementById('statTtHit').textContent = ttHits.toLocaleString();
+            
+            console.log(`深度:${result.depth} ノード:${nodes} NPS:${nps} 時間:${elapsed|0}ms 評価:${result.score}`);
+
+            // 投了判定（評価値が閾値以下なら投了カウント増加）
+            if (result.score <= RESIGN_THRESHOLD) {
+                resignCount++;
+                console.log(`投了カウント: ${resignCount}/${RESIGN_COUNT_LIMIT}`);
+                
+                if (resignCount >= RESIGN_COUNT_LIMIT) {
+                    // AIが投了
+                    gameOver = true;
+                    const winner = playerSide === 0 ? '先手' : '後手';
+                    document.getElementById('status').textContent = `AIが投了しました。${winner}の勝ち！`;
+                    document.getElementById('status').style.color = 'green';
+                    document.getElementById('thinking-overlay').style.display = 'none';
+                    updateUI();
+                    return;
+                }
+            } else {
+                // 評価値が回復したらカウントリセット
+                resignCount = 0;
+            }
+
+            if (result.move !== 0) {
+                applyMoveEncoded(result.move);
+            }
+
+            document.getElementById('thinking-overlay').style.display = 'none';
+        }, 10);
+    }
+
+    function applyMoveEncoded(m) {
+        makeMove(m);
+        lastMovePos = decodeTo(m);
+        if (turn === 0) moveCount++;
+        
+        document.getElementById('statMoves').textContent = moveCount;
+        
+        // 勝敗判定
+        const moves = new Int32Array(512);
+        const cnt = generateMoves(moves);
+        let hasLegal = false;
+        for (let i = 0; i < cnt; i++) {
+            makeMove(moves[i]);
+            if (!isInCheck(1 - turn)) hasLegal = true;
+            unmakeMove(moves[i]);
+            if (hasLegal) break;
+        }
+        
+        if (!hasLegal) {
+            gameOver = true;
+            const winner = turn === 0 ? '後手' : '先手';
+            document.getElementById('status').textContent = `${winner}の勝ち`;
+            document.getElementById('status').style.color = 'red';
+        }
+        
+        updateUI();
+
+        if (mode === 'ai' && turn !== playerSide && !gameOver) {
+            setTimeout(aiMove, 100);
+        }
+    }
+
+    function updateUI() {
+        const boardEl = document.getElementById('board');
+        boardEl.innerHTML = '';
+
+        // 合法手計算
+        let legalTargets = [];
+        if (selectedPos !== null) {
+            const moves = new Int32Array(512);
+            const cnt = generateMoves(moves);
+            for (let i = 0; i < cnt; i++) {
+                const m = moves[i];
+                let match = false;
+                if (typeof selectedPos === 'number') {
+                    if (!decodeDrop(m) && decodeFrom(m) === selectedPos) match = true;
+                } else if (selectedPos.drop) {
+                    if (decodeDrop(m) && decodePiece(m) === selectedPos.piece) match = true;
+                }
+                if (match) {
+                    makeMove(m);
+                    if (!isInCheck(1 - turn)) legalTargets.push(decodeTo(m));
+                    unmakeMove(m);
+                }
+            }
+        }
+
+        for (let sq = 0; sq < 81; sq++) {
+            const div = document.createElement('div');
+            div.className = 'square';
+
+            if (lastMovePos === sq) div.classList.add('last-move');
+            if (selectedPos === sq) div.classList.add('selected');
+            if (legalTargets.includes(sq)) div.classList.add('legal-move');
+
+            const v = board[sq];
+            if (v !== 0) {
+                const inner = document.createElement('div');
+                inner.className = `piece ${v > 0 ? 'sente' : 'gote'}`;
+                const pt = v > 0 ? v : -v;
+                if ([TO, NKYO, NKEI, NGIN, UMA, RYU, TAISHI].includes(pt)) {
+                    inner.classList.add('promoted');
+                }
+                inner.textContent = PIECE_CHARS[pt];
+                div.appendChild(inner);
+            }
+
+            div.onclick = () => handleClick(sq);
+            boardEl.appendChild(div);
+        }
+
+        renderHand('senteCaptured', 0);
+        renderHand('goteCaptured', 1);
+
+        if (!gameOver) {
+            document.getElementById('status').textContent = `${turn === 0 ? '先手' : '後手'}の番`;
+            document.getElementById('status').style.color = '#333';
+        }
+
+        const score = evaluate() * (turn === 0 ? 1 : -1);
+        const pct = Math.max(5, Math.min(95, 50 + score / 3000 * 50));
+        document.getElementById('evalBar').style.width = `${pct}%`;
+        document.getElementById('evalBar').style.background = score > 0 ? '#4caf50' : '#f44336';
+        document.getElementById('evalText').textContent = 
+            `評価値: ${Math.round(score)} (${score > 0 ? '先手有利' : (score < 0 ? '後手有利' : '互角')})`;
+    }
+
+    function renderHand(elementId, side) {
+        const el = document.getElementById(elementId);
+        el.innerHTML = '';
+        
+        const order = [FU, KYO, KEI, GIN, KIN, KAKU, HI]; // 象は持ち駒にならない
+        
+        for (const pt of order) {
+            const cnt = hand[side][pt];
+            if (cnt > 0) {
+                const d = document.createElement('div');
+                d.className = 'captured-piece';
+                if (selectedPos && selectedPos.drop && selectedPos.piece === pt && selectedPos.side === side) {
+                    d.classList.add('selected');
+                }
+                d.textContent = PIECE_CHARS[pt];
+                if (cnt > 1) {
+                    const badge = document.createElement('span');
+                    badge.className = 'count-badge';
+                    badge.textContent = cnt;
+                    d.appendChild(badge);
+                }
+                d.onclick = () => handleHandClick(side, pt);
+                el.appendChild(d);
+            }
+        }
+    }
+
+    function handleClick(sq) {
+        if (gameOver) return;
+        if (mode === 'ai' && turn !== playerSide) return;
+
+        const v = board[sq];
+        const mySide = turn === 0 ? 1 : -1;
+
+        // 持ち駒打ち
+        if (selectedPos && selectedPos.drop) {
+            const moves = new Int32Array(512);
+            const cnt = generateMoves(moves);
+            for (let i = 0; i < cnt; i++) {
+                const m = moves[i];
+                if (decodeDrop(m) && decodePiece(m) === selectedPos.piece && decodeTo(m) === sq) {
+                    makeMove(m);
+                    if (!isInCheck(1 - turn)) {
+                        unmakeMove(m);
+                        applyMoveEncoded(m);
+                        selectedPos = null;
+                        return;
+                    }
+                    unmakeMove(m);
+                }
+            }
+            selectedPos = null;
+            updateUI();
+            return;
+        }
+
+        // 盤上の駒
+        if (typeof selectedPos === 'number') {
+            if (selectedPos === sq) {
+                selectedPos = null;
+                updateUI();
+                return;
+            }
+
+            const moves = new Int32Array(512);
+            const cnt = generateMoves(moves);
+            const validMoves = [];
+            for (let i = 0; i < cnt; i++) {
+                const m = moves[i];
+                if (!decodeDrop(m) && decodeFrom(m) === selectedPos && decodeTo(m) === sq) {
+                    makeMove(m);
+                    if (!isInCheck(1 - turn)) validMoves.push(m);
+                    unmakeMove(m);
+                }
+            }
+
+            if (validMoves.length > 0) {
+                const promoteMove = validMoves.find(m => decodePromote(m));
+                const noPromoteMove = validMoves.find(m => !decodePromote(m));
+
+                if (promoteMove && noPromoteMove) {
+                    pendingMove = { promoteMove, noPromoteMove };
+                    document.getElementById('promotionModal').style.display = 'flex';
+                } else {
+                    applyMoveEncoded(validMoves[0]);
+                }
+                selectedPos = null;
+            } else if ((v > 0) === (turn === 0) && v !== 0) {
+                selectedPos = sq;
+                updateUI();
+            } else {
+                selectedPos = null;
+                updateUI();
+            }
+        } else {
+            if ((v > 0) === (turn === 0) && v !== 0) {
+                selectedPos = sq;
+                updateUI();
+            }
+        }
+    }
+
+    function handleHandClick(side, pieceType) {
+        if (gameOver || side !== turn) return;
+        if (mode === 'ai' && turn !== playerSide) return;
+
+        selectedPos = { drop: true, piece: pieceType, side };
+        updateUI();
+    }
+
+    function resolvePromotion(promote) {
+        document.getElementById('promotionModal').style.display = 'none';
+        if (pendingMove) {
+            applyMoveEncoded(promote ? pendingMove.promoteMove : pendingMove.noPromoteMove);
+            pendingMove = null;
+        }
+    }
+
+    function setMode(m) {
+        mode = m;
+        document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+        event.target.classList.add('active');
+        resetGame();
+    }
+
+    function resetGame() {
+        initGame();
+    }
+
+    initGame();
+    </script>
+</body>
+</html>
